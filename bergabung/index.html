@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Sampaikan minat untuk mengenal HMI Komisariat Unbaja.">
+  <meta name="theme-color" content="#063d2b">
+  <title>Bergabung | HMI Komisariat Unbaja</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="/supabase-config.js" defer></script>
+  <script src="/bergabung.js" defer></script>
+</head>
+<body class="admin-page">
+  <header class="site-header"><a class="brand" href="/"><span class="brand-mark">H</span><span>HMI <small>KOMISARIAT UNBAJA</small></span></a><a class="text-link" href="/">Kembali ke beranda</a></header>
+  <main class="admin-main"><section class="admin-panel"><p class="eyebrow">Kenali HMI</p><h1>Sampaikan minat bergabung</h1><p class="admin-description">Formulir ini menyampaikan minat kepada pengurus. Pengiriman formulir bukan penetapan status sebagai kader. Pengurus akan melakukan verifikasi dan menghubungi Anda.</p>
+  <form id="application-form" class="admin-form"><label>Nama lengkap<input name="full_name" required minlength="2" maxlength="120" autocomplete="name"></label><label>Email<input name="email" type="email" required maxlength="254" autocomplete="email"></label><label>Nomor telepon<input name="phone" type="tel" required minlength="6" maxlength="30" autocomplete="tel"></label><label>Perguruan tinggi<input name="university" required minlength="2" maxlength="160"></label><label>Program studi<input name="study_program" required minlength="2" maxlength="160"></label><label>Pesan untuk pengurus (opsional)<textarea name="message" maxlength="1000" rows="4"></textarea></label><button class="button admin-submit" type="submit">Kirim minat</button></form>
+  <p id="application-message" class="form-message" role="status" aria-live="polite"></p></section></main>
+</body>
+</html>

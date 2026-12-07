@@ -25,19 +25,56 @@ function safeCard(title, detail, status) {
   return article;
 }
 
+function renderApplications(applications) {
+  const list = document.querySelector('#applications-list');
+  if (!applications.length) {
+    list.replaceChildren(safeCard('Tidak ada pendaftar menunggu', 'Pendaftar baru akan muncul setelah mengirim formulir.', 'Kosong'));
+    return;
+  }
+
+  list.replaceChildren(...applications.map((application) => {
+    const card = safeCard(application.full_name, `${application.email} · ${application.phone} · ${application.study_program}, ${application.university}`, 'Menunggu');
+    const actions = document.createElement('div');
+    actions.className = 'application-actions';
+    for (const [status, label] of [['approved', 'Setujui'], ['rejected', 'Tolak']]) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'application-review';
+      button.textContent = label;
+      button.addEventListener('click', () => reviewApplication(application.id, status));
+      actions.append(button);
+    }
+    card.append(actions);
+    return card;
+  }));
+}
+
+async function reviewApplication(id, status) {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) return setMessage(dashboardMessage, 'Sesi login tidak ditemukan.', true);
+  const { error } = await client.from('membership_applications').update({
+    status, reviewed_by: user.id, reviewed_at: new Date().toISOString()
+  }).eq('id', id).eq('status', 'pending');
+  if (error) return setMessage(dashboardMessage, 'Pembaruan verifikasi gagal. Periksa hak akses dan coba kembali.', true);
+  setMessage(dashboardMessage, status === 'approved' ? 'Minat telah ditindaklanjuti. Ini bukan penetapan status kader.' : 'Minat telah ditolak.');
+  await refreshLists();
+}
+
 async function refreshLists() {
-  const [news, events] = await Promise.all([
+  const [news, events, applications] = await Promise.all([
     client.from('news').select('title, summary, status').order('created_at', { ascending: false }).limit(10),
-    client.from('events').select('title, location, status').order('starts_at', { ascending: false }).limit(10)
+    client.from('events').select('title, location, status').order('starts_at', { ascending: false }).limit(10),
+    client.from('membership_applications').select('id, full_name, email, phone, university, study_program, created_at').eq('status', 'pending').order('created_at').limit(50)
   ]);
-  if (news.error || events.error) {
-    setMessage(dashboardMessage, news.error?.message || events.error?.message || 'Konten gagal dimuat.', true);
+  if (news.error || events.error || applications.error) {
+    setMessage(dashboardMessage, 'Sebagian data gagal dimuat. Pastikan schema terbaru berhasil diterapkan dan role akun sesuai.', true);
     return;
   }
   const newsList = document.querySelector('#admin-news-list');
   const eventList = document.querySelector('#admin-events-list');
   newsList.replaceChildren(...(news.data.length ? news.data.map((item) => safeCard(item.title, item.summary, item.status)) : [safeCard('Belum ada berita', 'Simpan berita pertama melalui formulir.', 'Kosong')]));
   eventList.replaceChildren(...(events.data.length ? events.data.map((item) => safeCard(item.title, item.location, item.status)) : [safeCard('Belum ada agenda', 'Simpan agenda pertama melalui formulir.', 'Kosong')]));
+  renderApplications(applications.data);
 }
 
 async function showDashboard(session) {

@@ -27,4 +27,4 @@ Jangan menetapkan role berdasarkan form atau metadata yang dapat dikendalikan pe
 
 ## Batas implementasi saat ini
 
-Tersedia pembacaan berita/agenda publik dan dashboard awal untuk login serta membuat draft berita dan agenda. Belum tersedia editor/update/delete, publikasi draft, pendaftaran kegiatan, halaman publik detail, portal kader, pengelolaan anggota, dokumen, keuangan, galeri, notifikasi, penyimpanan file, dan audit log. SQL saat ini baru mencakup profil, role, berita, dan agenda; jalankan serta uji di proyek Supabase sebelum dipakai.
+Tersedia pembacaan berita/agenda publik, dashboard awal untuk login dan membuat draft, serta formulir minat bergabung dengan antrean review pengurus. Email pendaftaran dibatasi unik, tetapi rate limiting berbasis IP dan CAPTCHA belum tersedia. Persetujuan minat bukan otomatis status kader. Belum tersedia editor/update/delete, publikasi draft, pendaftaran kegiatan, halaman publik detail, portal kader, pengelolaan anggota, dokumen, keuangan, galeri, notifikasi, penyimpanan file, dan audit log. SQL mencakup role, profil, berita, agenda, dan minat bergabung; jalankan serta uji di proyek Supabase sebelum dipakai.

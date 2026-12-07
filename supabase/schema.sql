@@ -42,6 +42,20 @@ $$;
 revoke all on function public.has_role(text[]) from public;
 grant execute on function public.has_role(text[]) to authenticated;
 
+create table if not exists public.membership_applications (
+  id uuid primary key default gen_random_uuid(),
+  full_name text not null check (length(trim(full_name)) between 2 and 120),
+  email text not null unique check (length(email) <= 254),
+  phone text not null check (length(trim(phone)) between 6 and 30),
+  university text not null check (length(trim(university)) between 2 and 160),
+  study_program text not null check (length(trim(study_program)) between 2 and 160),
+  message text not null default '' check (length(message) <= 1000),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
 create table if not exists public.news (
   id uuid primary key default gen_random_uuid(),
   title text not null check (length(trim(title)) between 1 and 180),
@@ -82,11 +96,28 @@ create index if not exists news_publication_idx on public.news (published_at des
 create index if not exists events_start_idx on public.events (starts_at);
 create index if not exists user_roles_user_idx on public.user_roles (user_id);
 
+alter table public.membership_applications enable row level security;
 alter table public.profiles enable row level security;
 alter table public.roles enable row level security;
 alter table public.user_roles enable row level security;
 alter table public.news enable row level security;
 alter table public.events enable row level security;
+
+drop policy if exists "Public can submit membership applications" on public.membership_applications;
+create policy "Public can submit membership applications" on public.membership_applications for insert to anon, authenticated
+with check (status = 'pending' and reviewed_by is null and reviewed_at is null);
+drop policy if exists "Managers read membership applications" on public.membership_applications;
+create policy "Managers read membership applications" on public.membership_applications for select to authenticated
+using (public.has_role(array['super_admin', 'ketua_umum', 'sekretaris_umum']));
+drop policy if exists "Managers review membership applications" on public.membership_applications;
+create policy "Managers review membership applications" on public.membership_applications for update to authenticated
+using (status = 'pending' and public.has_role(array['super_admin', 'ketua_umum', 'sekretaris_umum']))
+with check (
+  status in ('approved', 'rejected')
+  and reviewed_by = (select auth.uid())
+  and reviewed_at is not null
+  and public.has_role(array['super_admin', 'ketua_umum', 'sekretaris_umum'])
+);
 
 drop policy if exists "Profiles are readable by owner or managers" on public.profiles;
 create policy "Profiles are readable by owner or managers" on public.profiles for select to authenticated
@@ -146,6 +177,8 @@ using (public.has_role(array['super_admin', 'admin_konten']));
 
 grant select on public.news, public.events to anon, authenticated;
 grant insert, update, delete on public.news, public.events to authenticated;
+grant insert on public.membership_applications to anon, authenticated;
+grant select, update on public.membership_applications to authenticated;
 grant select on public.profiles, public.roles, public.user_roles to authenticated;
 grant insert, update on public.profiles to authenticated;
 grant insert, update, delete on public.user_roles to authenticated;
