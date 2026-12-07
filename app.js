@@ -17,9 +17,17 @@ navigation?.querySelectorAll('a').forEach((link) => {
 const supabaseConfig = window.SUPABASE_CONFIG;
 const supabase = window.supabase?.createClient(supabaseConfig?.url, supabaseConfig?.publishableKey);
 
-function showRecords(container, records, emptyTitle, emptyDescription, renderRecord) {
+function showRecords(container, records, renderRecord) {
   if (!container || records.length === 0) return;
   container.replaceChildren(...records.map(renderRecord));
+}
+
+function showLoadError(container) {
+  if (!container) return;
+  const message = document.createElement('p');
+  message.className = 'muted';
+  message.textContent = 'Konten belum dapat dimuat. Silakan coba kembali nanti.';
+  container.replaceChildren(message);
 }
 
 function createCard(title, description, date) {
@@ -47,14 +55,17 @@ async function loadPublicContent() {
     supabase.from('events').select('title, description, slug, starts_at').in('status', ['upcoming', 'ongoing']).gte('starts_at', new Date().toISOString()).order('starts_at').limit(3)
   ]);
 
-  if (!newsResult.error) {
-    const container = document.querySelector('#berita .empty-card')?.parentElement;
-    showRecords(container, newsResult.data || [], 'Belum ada publikasi', '', (item) => createCard(item.title, item.summary, item.published_at));
-  }
-  if (!eventsResult.error) {
-    const container = document.querySelector('#kegiatan .empty-card')?.parentElement;
-    showRecords(container, eventsResult.data || [], 'Belum ada agenda', '', (item) => createCard(item.title, item.description, item.starts_at));
-  }
+  const newsContainer = document.querySelector('#berita .content-list');
+  const eventsContainer = document.querySelector('#kegiatan .content-list');
+
+  if (newsResult.error) showLoadError(newsContainer);
+  else if (newsResult.data?.length) showRecords(newsContainer, newsResult.data, (item) => createCard(item.title, item.summary, item.published_at));
+
+  if (eventsResult.error) showLoadError(eventsContainer);
+  else if (eventsResult.data?.length) showRecords(eventsContainer, eventsResult.data, (item) => createCard(item.title, item.description, item.starts_at));
 }
 
-loadPublicContent().catch(() => {});
+loadPublicContent().catch(() => {
+  showLoadError(document.querySelector('#berita .content-list'));
+  showLoadError(document.querySelector('#kegiatan .content-list'));
+});
