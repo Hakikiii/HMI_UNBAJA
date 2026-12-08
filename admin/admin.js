@@ -5,6 +5,7 @@ const loginMessage = document.querySelector('#login-message');
 const dashboardMessage = document.querySelector('#dashboard-message');
 const logoutButton = document.querySelector('#logout-button');
 const userLabel = document.querySelector('#admin-user');
+let currentPermissions = new Set();
 
 function setMessage(element, message, isError = false) {
   element.textContent = message;
@@ -50,6 +51,7 @@ function renderApplications(applications) {
 }
 
 async function reviewApplication(id, status) {
+  if (!currentPermissions.has('members.verify')) return setMessage(dashboardMessage, 'Akses verifikasi tidak tersedia.', true);
   const { data: { user } } = await client.auth.getUser();
   if (!user) return setMessage(dashboardMessage, 'Sesi login tidak ditemukan.', true);
   const { error } = await client.from('membership_applications').update({
@@ -57,24 +59,35 @@ async function reviewApplication(id, status) {
   }).eq('id', id).eq('status', 'pending');
   if (error) return setMessage(dashboardMessage, 'Pembaruan verifikasi gagal. Periksa hak akses dan coba kembali.', true);
   setMessage(dashboardMessage, status === 'approved' ? 'Minat telah ditindaklanjuti. Ini bukan penetapan status kader.' : 'Minat telah ditolak.');
-  await refreshLists();
+  await refreshLists(currentPermissions);
 }
 
-async function refreshLists() {
-  const [news, events, applications] = await Promise.all([
-    client.from('news').select('title, summary, status').order('created_at', { ascending: false }).limit(10),
-    client.from('events').select('title, location, status').order('starts_at', { ascending: false }).limit(10),
-    client.from('membership_applications').select('id, full_name, email, phone, university, study_program, created_at').eq('status', 'pending').order('created_at').limit(50)
-  ]);
-  if (news.error || events.error || applications.error) {
-    setMessage(dashboardMessage, 'Sebagian data gagal dimuat. Pastikan schema terbaru berhasil diterapkan dan role akun sesuai.', true);
+async function refreshLists(permissions) {
+  const tasks = [];
+  if (permissions.has('news.view')) tasks.push(client.from('news').select('title, summary, status').order('created_at', { ascending: false }).limit(10).then((result) => ['news', result]));
+  if (permissions.has('events.view')) tasks.push(client.from('events').select('title, location, status').order('starts_at', { ascending: false }).limit(10).then((result) => ['events', result]));
+  if (permissions.has('members.verify')) tasks.push(client.from('membership_applications').select('id, full_name, email, phone, university, study_program, created_at').eq('status', 'pending').order('created_at').limit(50).then((result) => ['applications', result]));
+  const results = await Promise.all(tasks);
+  const failures = results.filter(([, result]) => result.error);
+  if (failures.length) {
+    setMessage(dashboardMessage, 'Sebagian data gagal dimuat. Periksa permission dan migration database.', true);
     return;
   }
-  const newsList = document.querySelector('#admin-news-list');
-  const eventList = document.querySelector('#admin-events-list');
-  newsList.replaceChildren(...(news.data.length ? news.data.map((item) => safeCard(item.title, item.summary, item.status)) : [safeCard('Belum ada berita', 'Simpan berita pertama melalui formulir.', 'Kosong')]));
-  eventList.replaceChildren(...(events.data.length ? events.data.map((item) => safeCard(item.title, item.location, item.status)) : [safeCard('Belum ada agenda', 'Simpan agenda pertama melalui formulir.', 'Kosong')]));
-  renderApplications(applications.data);
+  const data = new Map(results.map(([key, result]) => [key, result.data]));
+  document.querySelector('#news-form').hidden = !permissions.has('news.create');
+  document.querySelector('#event-form').hidden = !permissions.has('events.create');
+  document.querySelector('[data-module="news"]').hidden = !permissions.has('news.view');
+  document.querySelector('[data-module="events"]').hidden = !permissions.has('events.view');
+  document.querySelector('[data-module="members"]').hidden = !permissions.has('members.verify');
+  if (permissions.has('news.view')) {
+    const news = data.get('news') || [];
+    document.querySelector('#admin-news-list').replaceChildren(...(news.length ? news.map((item) => safeCard(item.title, item.summary, item.status)) : [safeCard('Belum ada berita', 'Simpan berita pertama melalui formulir.', 'Kosong')]));
+  }
+  if (permissions.has('events.view')) {
+    const events = data.get('events') || [];
+    document.querySelector('#admin-events-list').replaceChildren(...(events.length ? events.map((item) => safeCard(item.title, item.location, item.status)) : [safeCard('Belum ada agenda', 'Simpan agenda pertama melalui formulir.', 'Kosong')]));
+  }
+  if (permissions.has('members.verify')) renderApplications(data.get('applications') || []);
 }
 
 async function showDashboard(session) {
@@ -86,18 +99,29 @@ async function showDashboard(session) {
     return;
   }
 
-  const { data: assignments, error } = await client.from('user_roles').select('roles(name)').eq('user_id', session.user.id);
-  const allowedRoles = ['super_admin', 'ketua_umum', 'sekretaris_umum', 'admin_konten', 'pengurus_bidang'];
-  const canManageContent = !error && assignments?.some((assignment) => allowedRoles.includes(assignment.roles?.name));
+  const { data: permissionRows, error } = await client.from('user_roles')
+    .select('roles(id, name, role_permissions(permissions(code)))')
+    .eq('user_id', session.user.id);
+  if (error) {
+    loginPanel.hidden = false;
+    dashboardPanel.hidden = true;
+    logoutButton.hidden = false;
+    setMessage(loginMessage, 'Hak akses belum dapat diverifikasi. Pastikan migration RBAC sudah diterapkan.', true);
+    return;
+  }
 
-  loginPanel.hidden = !error && canManageContent;
-  dashboardPanel.hidden = !canManageContent;
+  const permissions = new Set(permissionRows?.flatMap((row) => row.roles?.role_permissions?.map((item) => item.permissions?.code) || []) || []);
+  currentPermissions = permissions;
+  const canViewDashboard = permissions.has('dashboard.view');
+  loginPanel.hidden = canViewDashboard;
+  dashboardPanel.hidden = !canViewDashboard;
   logoutButton.hidden = false;
   userLabel.textContent = session.user.email || '';
-
-  if (error) setMessage(loginMessage, 'Hak akses belum dapat diverifikasi. Pastikan skema Supabase sudah diterapkan.', true);
-  else if (!canManageContent) setMessage(loginMessage, 'Akun ini belum memiliki hak akses dashboard pengurus.', true);
-  else await refreshLists();
+  document.querySelectorAll('[data-super-admin]').forEach((link) => { link.hidden = !permissions.has('users.super_admin.assign'); });
+  document.querySelectorAll('[data-permission]').forEach((link) => { link.hidden = !permissions.has(link.dataset.permission); });
+  document.querySelectorAll('[data-permission-any]').forEach((link) => { link.hidden = !link.dataset.permissionAny.split(',').some((permission) => permissions.has(permission)); });
+  if (!canViewDashboard) setMessage(loginMessage, 'Akun ini belum memiliki permission dashboard.view.', true);
+  else await refreshLists(permissions);
 }
 
 if (!client) {
@@ -121,6 +145,7 @@ if (!client) {
 
   document.querySelector('#news-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!currentPermissions.has('news.create')) return setMessage(dashboardMessage, 'Permission news.create tidak tersedia.', true);
     const form = new FormData(event.currentTarget);
     const { data: { user } } = await client.auth.getUser();
     if (!user) return setMessage(dashboardMessage, 'Sesi login tidak ditemukan.', true);
@@ -138,6 +163,7 @@ if (!client) {
 
   document.querySelector('#event-form').addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (!currentPermissions.has('events.create')) return setMessage(dashboardMessage, 'Permission events.create tidak tersedia.', true);
     const form = new FormData(event.currentTarget);
     const { data: { user } } = await client.auth.getUser();
     if (!user) return setMessage(dashboardMessage, 'Sesi login tidak ditemukan.', true);

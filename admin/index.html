@@ -26,9 +26,10 @@
         <form id="event-form" class="admin-form content-form"><h2>Agenda baru</h2><label>Nama kegiatan<input name="title" required maxlength="180"></label><label>Slug URL<input name="slug" required pattern="[a-z0-9]+(-[a-z0-9]+)*" maxlength="180"></label><label>Deskripsi<textarea name="description" rows="4" maxlength="2000"></textarea></label><label>Waktu mulai<input name="starts_at" type="datetime-local" required></label><label>Lokasi<input name="location" maxlength="250"></label><label>Status<select name="status"><option value="upcoming">Akan datang</option><option value="ongoing">Sedang berlangsung</option><option value="completed">Selesai</option><option value="cancelled">Dibatalkan</option></select></label><button class="button admin-submit" type="submit">Simpan agenda</button></form>
       </div>
       <p id="dashboard-message" class="form-message" role="status" aria-live="polite"></p>
-      <h2>Berita terbaru</h2><div id="admin-news-list" class="admin-list"><p>Memuat...</p></div>
-      <h2>Agenda terbaru</h2><div id="admin-events-list" class="admin-list"><p>Memuat...</p></div>
-      <h2>Minat bergabung untuk diverifikasi</h2><div id="applications-list" class="admin-list"><p>Memuat...</p></div>
+       <section data-module="news" data-permission="news.view"><h2>Berita terbaru</h2><div id="admin-news-list" class="admin-list"><p>Memuat...</p></div></section>
+       <section data-module="events" data-permission="events.view"><h2>Agenda terbaru</h2><div id="admin-events-list" class="admin-list"><p>Memuat...</p></div></section>
+       <section data-module="members" data-permission="members.verify"><h2>Minat bergabung untuk diverifikasi</h2><div id="applications-list" class="admin-list"><p>Memuat...</p></div></section>
+      <nav class="admin-shortcuts" aria-label="Administrasi lanjutan"><a href="/admin/pengguna/" data-permission="users.view">Manajemen Pengguna</a><a href="/admin/roles/" data-super-admin>Manajemen Role & Permission</a><a href="/admin/security/super-admins/" data-super-admin>Super Admin</a><a href="/admin/audit/" data-permission="audit.view">Audit Log</a></nav>
     </section>
   </main>
 </body>

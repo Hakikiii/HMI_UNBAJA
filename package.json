@@ -1,0 +1,15 @@
+{
+  "name": "hmi-unbaja-platform",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.0"
+  },
+  "devDependencies": {
+    "vercel": "^68.7.0"
+  }
+}

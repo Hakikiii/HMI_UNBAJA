@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#063d2b">
+  <title>Pengelolaan Super Admin | HMI Komisariat Unbaja</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="/supabase-config.js" defer></script>
+  <script src="/admin/security/super-admins.js" defer></script>
+</head>
+<body class="admin-page">
+  <header class="site-header"><a class="brand" href="/admin/"><span class="brand-mark">H</span><span>HMI <small>KEAMANAN AKUN</small></span></a><button id="logout-button" class="button admin-submit" type="button">Keluar</button></header>
+  <main class="admin-main"><section class="admin-panel"><p class="eyebrow">Akses istimewa</p><h1>Super Admin</h1><p class="admin-description">Perubahan akses memerlukan password akun aktif. Akun Super Admin terakhir yang masih aktif tidak dapat dicabut.</p>
+  <form id="privileged-form" class="admin-form"><label>Pengguna aktif<select name="targetUserId" required><option value="">Memuat daftar pengguna...</option></select></label><label>Tindakan<select name="action" required><option value="promote">Promosikan menjadi Super Admin</option><option value="revoke">Cabut role Super Admin</option></select></label><label>Password Anda untuk autentikasi ulang<input name="password" type="password" required minlength="8" autocomplete="current-password"></label><button class="button admin-submit" type="submit">Konfirmasi perubahan</button></form>
+  <p id="security-message" class="form-message" role="status" aria-live="polite"></p>
+  <h2>Super Admin aktif</h2><div id="super-admin-list" class="admin-list"></div>
+  <h2>Riwayat perubahan</h2><div id="super-admin-history" class="admin-list"></div></section></main>
+</body>
+</html>
