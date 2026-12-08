@@ -46,7 +46,11 @@ export default async function handler(req, res) {
   if (!method(req, res, 'POST')) return;
   const context = await authorize(req, res, 'users.create');
   if (!context) return;
-  if (!await isSuperAdmin(context.admin, context.user.id)) return respond(res, 403, { error: 'Only Super Admin can manage users' });
+  const invitationPermission = await context.admin.rpc('has_permission', {
+    actor_id: context.user.id,
+    required_permission: 'invitations.manage'
+  });
+  if (invitationPermission.error || !invitationPermission.data) return respond(res, 403, { error: 'Invitation management permission required' });
   const body = req.body || {};
   const fullName = typeof body.fullName === 'string' ? body.fullName.trim() : '';
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';

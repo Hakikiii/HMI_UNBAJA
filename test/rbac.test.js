@@ -58,3 +58,17 @@ test('User role visibility remains own-row only in original schema policy', asyn
   const sql = await read('supabase/schema.sql');
   assert.match(sql, /User roles are readable by owner or super admins[\s\S]*user_id = \(select auth\.uid\(\)\)/);
 });
+
+test('RBAC policy migration can be re-run and publishing requires its permission', async () => {
+  const sql = await read('supabase/rbac.sql');
+  assert.match(sql, /drop policy if exists "News readers can read all news"/);
+  assert.match(sql, /drop policy if exists "Event readers can read all events"/);
+  assert.match(sql, /status <> 'published' or public\.has_permission\('news\.publish'\)/);
+});
+
+test('Invitation creation requires both user-create and invitation-manage permissions', async () => {
+  const source = await read('api/admin/users.js');
+  assert.match(source, /authorize\(req, res, 'users\.create'\)/);
+  assert.match(source, /required_permission: 'invitations\.manage'/);
+  assert.doesNotMatch(source, /isSuperAdmin\(/);
+});
